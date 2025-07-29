@@ -2,13 +2,14 @@
   <nav class="navbar">
     <div class="nav-left">
       <button class="nav-btn" @click="goToPoemDetail">诗</button>
-      <button class="nav-btn">词</button>
-      <button class="nav-btn">曲</button>
+      <button class="nav-btn" @click="goToCiRecommend">词</button>
+      <button class="nav-btn" @click="goToQuRecommend">曲</button>
     </div>
     <div class="nav-center">
       <div class="search-wrapper">
-        <input class="search-input" type="text" placeholder="搜索" />
-        <span class="search-icon">
+        <input class="search-input" type="text" placeholder="搜索" v-model="searchKeyword" @keyup.enter="handleSearch" />
+        <span class="search-icon" @click="handleSearch">
+
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="11" cy="11" r="7" stroke="#e0c097" stroke-width="2" />
             <line x1="16.4142" y1="16" x2="21" y2="20.5858" stroke="#e0c097" stroke-width="2" stroke-linecap="round" />
@@ -19,24 +20,29 @@
     <div class="nav-right">
       <button class="user-information" @click="goToShowUser">我的</button>
       <button class="creator-btn" @click="goToCreateArticle">创作者中心</button>
-      <button class="login-btn" @click="handleLogin">登录 | 注册</button>
+      <template v-if="!authStore.isLogin">
+        <button class="login-btn" @click="handleLogin">登录 | 注册</button>
+      </template>
+      <template v-else>
+        <img :src="authStore.userInfo.avatar
+          ? `http://localhost:3000${authStore.userInfo.avatar}`
+          : '@/assets/avatar.png'" class="avatar" style="width:60px;height:60px;border-radius:50%;margin-left: 50px;" />
+      </template>
     </div>
   </nav>
 </template>
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { defineProps } from 'vue'
-
-const props = defineProps<{ onLoginClick?: () => void }>()
+import { useAuthStore } from '../stores/auth'
+import { ref } from 'vue'
+import axios from 'axios'
 
 const router = useRouter()
+const authStore = useAuthStore()
+const searchKeyword = ref('')
+const searchType = ref('all')
 
-function handleLogin() {
-  if (props.onLoginClick) {
-    props.onLoginClick()
-  }
-}
 
 function goToShowUser() {
   router.push('/showUser')
@@ -48,6 +54,44 @@ function goToCreateArticle() {
 
 function goToPoemDetail() {
   router.push('/poemDetail')
+}
+
+function goToCiRecommend() {
+  router.push('/ciRecommend')
+}
+
+function goToQuRecommend() {
+  router.push('/quRecommend')
+}
+
+function handleLogin() {
+  authStore.setShowLoginDialog(true)
+}
+
+function handleSearch() {
+  if (!searchKeyword.value.trim()) {
+    alert('请输入搜索内容')
+    return
+  }
+  // 修复URL参数拼接问题
+  axios.get('http://127.0.0.1:3000/api/search/all', {
+    params: {
+      q: searchKeyword.value,
+      type: searchType.value,
+    }
+  }).then(response => {
+    const { status, message, data } = response.data
+    if (status === 0) {
+      // 确保存储完整的响应数据
+      localStorage.setItem('searchResults', JSON.stringify(response.data))
+      localStorage.setItem('searchKeyword', searchKeyword.value)
+      router.push({ name: 'searchResults' })
+    } else {
+      alert(message || '搜索失败')
+    }
+  }).catch(error => {
+    alert('搜索失败: ' + error.message)
+  })
 }
 </script>
 

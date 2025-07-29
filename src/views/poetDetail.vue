@@ -26,7 +26,6 @@
               <b>{{ reply.user }}</b>：{{ reply.content }}
             </li>
           </ul>
-          <!-- 回复输入框 -->
           <div v-if="replyingTo === comment.id" class="reply-box">
             <input v-model="replyContent" placeholder="回复内容..." @keyup.enter="submitReply(comment.id)" />
             <button @click="submitReply(comment.id)">发送</button>

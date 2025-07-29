@@ -1,33 +1,27 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import NavBar from './components/NavBar.vue'
 import LoginAndRegister from './views/LoginAndRegister.vue'
+import { onMounted } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
-const showLogin = ref(false)
+const authStore = useAuthStore()
+
+onMounted(() => {
+  authStore.initToken() 
+})
 
 //只有路由为首页时才显示导航栏
 const showNavBar = computed(() => route.name === 'HomePage')
-
-function openLogin() {
-  showLogin.value = true
-}
-function closeLogin() {
-  showLogin.value = false
-}
 </script>
 
 <template>
   <div class="app-container">
-    <NavBar v-if="showNavBar" :onLoginClick="openLogin" />
+    <NavBar v-if="showNavBar" />
     <RouterView />
-    <!--登录注册弹窗-->
-    <div v-if="showLogin" class="modal-mask" @click.self="closeLogin">
-      <div class="modal-wrapper">
-        <LoginAndRegister />
-      </div>
-    </div>
+    <LoginAndRegister v-if="authStore.showLoginDialog" />
   </div>
 </template>
 

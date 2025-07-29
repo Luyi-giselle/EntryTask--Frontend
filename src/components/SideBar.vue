@@ -9,6 +9,7 @@
 <style scoped>
 .sidebar {
   display: flex;
+  position: fixed;
   flex-direction: column;
   background: #f5e6cc;
   padding: 7.5rem 1rem;
