@@ -1,56 +1,62 @@
 <template>
-  <div class="poem-detail-container">
-    <!-- 页面标题 -->
-    <div class="page-header">
-      <h2>诗鉴赏</h2>
-      <div class="decorative-line"></div>
-    </div>
+  <div class="acticle-detail-container" :class="{ 'loaded': !loading }">
+    <!-- 背景装饰 -->
+    <div class="background-decoration"></div>
+    <div class="corner-decoration top-left"></div>
+    <div class="corner-decoration top-right"></div>
+    <div class="corner-decoration bottom-left"></div>
+    <div class="corner-decoration bottom-right"></div>
 
     <!-- 显示加载状态 -->
-    <div v-if="loading" class="loading-container">
+    <div v-if="loading" class="loading">
       <div class="loading-spinner"></div>
       <p>加载中...</p>
     </div>
-
     <!-- 显示错误信息 -->
-    <div v-else-if="error" class="error-container">
+    <div v-else-if="error" class="error">
       <div class="error-icon"></div>
       <p>{{ error }}</p>
-      <button @click="fetchPoems" class="retry-button">重试</button>
     </div>
-
-    <!-- 显示诗歌列表 -->
-    <div v-else class="poem-list">
-      <div v-for="poem in poemsData" :key="poem.id" class="poem-card" @click="goToDetail(poem.id)">
-        <div class="card-header">
-          <h3>{{ poem.title }}</h3>
+    <!-- 显示诗歌详情 -->
+    <div v-else-if="poem" class="poem-content">
+      <div class="acticle-detail-header" :class="{ 'header-loaded': !loading }">
+        <h1>{{ poem.title }}</h1>
+        <p>作者：{{ poem.author }} - {{ poem.dynasty }}</p>
+        <div class="poetry-seal"></div>
+      </div>
+      <div class="acticle-detail-content">
+        <!-- 使用div和v-for循环每一句诗 -->
+        <div v-for="(line, index) in poemLines" :key="index" class="line" :style="{ animationDelay: `${index * 0.2}s` }">
+          {{ line }}
         </div>
-        <p class="author">{{ poem.author }} - {{ poem.dynasty }}</p>
-        <div class="content-container">
-          <p class="content">{{ poem.content.slice(0, 20) }}...</p>
+      </div>
+      <div class="acticle-detail-appreciation">
+        <h3>赏析</h3>
+        <p>{{ poem.appreciation }}</p>
+      </div>
+      <div class="comment-section">
+        <h3>评论区</h3>
+        <div v-if="comments.length === 0" class="no-comments">暂无评论</div>
+        <ul class="comment-list">
+          <CommentItem v-for="comment in comments" :key="comment.id" :comment="comment" @add-reply="handleAddReply" />
+        </ul>
+        <div class="add-comment">
+          <input v-model="newComment" placeholder="写下你的评论..." @keyup.enter="submitComment" />
+          <button @click="submitComment">发布评论</button>
         </div>
-        <div class="card-footer">
-          <span class="read-more">点击查看详情</span>
-        </div>
-        <!-- 古风装饰元素 -->
-        <div class="corner-decoration top-left"></div>
-        <div class="corner-decoration top-right"></div>
-        <div class="corner-decoration bottom-left"></div>
-        <div class="corner-decoration bottom-right"></div>
       </div>
     </div>
-
-    <!-- 页脚装饰 -->
-    <div class="page-footer">
-      <div class="decorative-line"></div>
-      <p>腹有诗书气自华</p>
+    <div v-else class="no-content">
+      诗歌不存在
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { ref, onMounted, computed } from 'vue'
+import CommentItem from '@/components/CommentItem.vue'
+import { useAuthStore } from '@/stores/auth'
 
 interface Poem {
   id: number
@@ -58,21 +64,64 @@ interface Poem {
   author: string
   dynasty: string
   content: string
+  appreciation: string
 }
 
-const router = useRouter()
-const poemsData = ref<Poem[]>([])
+export interface Comment {
+  id: number
+  content: string
+  user_id: number
+  username: string
+  nickname: string
+  parent_id: number
+  article_id: number
+  replies: Comment[]
+}
+
+const route = useRoute()
+const poem = ref<Poem | null>(null)
 const loading = ref(false)
 const error = ref('')
+const comments = ref<Comment[]>([])
+const newComment = ref('')
+const authStore = useAuthStore()
 
-const fetchPoems = async () => {
+const ARTICLE_TYPE = {
+  POEM: 'poem',
+  CI: 'ci',
+  QU: 'qu'
+};
+
+const currentType = ARTICLE_TYPE.POEM;
+
+// 计算属性，将诗歌内容分割成多行
+const poemLines = computed(() => {
+  if (!poem.value) return []
+  // 假设诗歌句子以句号、问号、感叹号等结尾
+  // 使用正则表达式分割句子
+  const lines = poem.value.content.split(/([。？！；.?!;])/)
+  // 过滤空字符串并重组句子和标点
+  return lines.filter(line => line.trim()).reduce((acc: string[], curr, index, arr) => {
+    if (index % 2 === 0) {
+      if (index + 1 < arr.length) {
+        acc.push(curr + arr[index + 1])
+      } else {
+        acc.push(curr)
+      }
+    }
+    return acc
+  }, [])
+})
+
+const fetchPoemDetail = async () => {
   loading.value = true
   error.value = ''
 
   try {
-    const res = await fetch('http://localhost:3000/api/recommend/poem', {
+    const id = Number(route.params.id)
+    const res = await fetch(`http://localhost:3000/api/recommend/poem/${id}`, {
       method: 'GET',
-      headers: {},
+      headers: {}
     })
 
     if (!res.ok) {
@@ -82,7 +131,9 @@ const fetchPoems = async () => {
     const data = await res.json()
 
     if (data.state === 0) {
-      poemsData.value = data.data
+      poem.value = data.data
+      // 获取诗详情后，加载评论
+      await fetchComments(id)
     } else {
       error.value = `获取诗歌失败: ${data.message || '未知错误'}`
     }
@@ -93,58 +144,238 @@ const fetchPoems = async () => {
   }
 }
 
-function goToDetail(id: number) {
-  router.push({ name: 'ArticleDetail', params: { id } })
+// 获取评论列表
+const fetchComments = async (articleId: number) => {
+  try {
+    const res = await fetch(`http://localhost:3000/api/comment/list?article_id=${articleId}&article_type=${currentType}`, {
+      method: 'GET',
+      headers: {}
+    })
+
+    if (!res.ok) {
+      throw new Error(`获取评论失败! 状态码: ${res.status}`)
+    }
+
+    const data = await res.json()
+
+    if (data.status === 0) {
+      // 处理评论数据，构建嵌套结构
+      const formattedComments = formatComments(data.data)
+      comments.value = formattedComments
+    } else {
+      error.value = `获取评论失败: ${data.message || '未知错误'}`
+    }
+  } catch (err) {
+    error.value = `获取评论失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
+  }
 }
 
-// 组件挂载时获取诗歌数据
+// 格式化评论数据，构建嵌套结构
+const formatComments = (commentList: Comment[]): Comment[] => {
+  // 添加安全检查，确保 commentList 是数组
+  if (!commentList || !Array.isArray(commentList)) {
+    return [];
+  }
+
+  const commentMap: { [key: number]: Comment } = {}
+  const topLevelComments: Comment[] = []
+
+  // 首先将所有评论放入映射中
+  commentList.forEach(comment => {
+    comment.replies = comment.replies || [];
+    commentMap[comment.id] = comment;
+  })
+
+  // 构建嵌套结构
+  commentList.forEach(comment => {
+    if (comment.parent_id === 0) {
+      topLevelComments.push(comment)
+    } else if (commentMap[comment.parent_id]) {
+      commentMap[comment.parent_id].replies.push(comment)
+    }
+  })
+
+  return topLevelComments
+}
+
+// 提交评论
+const submitComment = async () => {
+  if (!newComment.value.trim()) {
+    error.value = '评论内容不能为空'
+    setTimeout(() => error.value = '', 2000)
+    return
+  }
+
+  if (!authStore.isLogin || !authStore.token) {
+    error.value = '请先登录'
+    setTimeout(() => error.value = '', 2000)
+    return
+  }
+
+  try {
+    const articleId = Number(route.params.id)
+    const res = await fetch('http://localhost:3000/my/comment/add', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.token}`
+      },
+      body: JSON.stringify({
+        content: newComment.value,
+        article_id: articleId,
+        parent_id: 0,
+        article_type: currentType
+      })
+    })
+
+    if (!res.ok) {
+      throw new Error(`提交评论失败! 状态码: ${res.status}`)
+    }
+
+    const data = await res.json()
+
+    if (data.status === 0) {
+      // 重新加载评论
+      await fetchComments(articleId)
+      newComment.value = ''
+    } else {
+      error.value = `提交评论失败: ${data.message || '未知错误'}`
+      setTimeout(() => error.value = '', 2000)
+    }
+  } catch (err) {
+    error.value = `提交评论失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
+    setTimeout(() => error.value = '', 2000)
+  }
+}
+
+// 处理回复
+const handleAddReply = async ({ parentId, content }: { parentId: number, content: string }) => {
+  if (!authStore.isLogin || !authStore.token) {
+    error.value = '请先登录'
+    setTimeout(() => error.value = '', 2000)
+    return
+  }
+
+  try {
+    const articleId = Number(route.params.id)
+    const res = await fetch('http://localhost:3000/my/comment/add', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.token}`
+      },
+      body: JSON.stringify({
+        content,
+        article_id: articleId,
+        parent_id: parentId,
+        article_type: currentType
+      })
+    })
+
+    if (!res.ok) {
+      throw new Error(`提交回复失败! 状态码: ${res.status}`)
+    }
+
+    const data = await res.json()
+
+    if (data.status === 0) {
+      // 重新加载评论
+      await fetchComments(articleId)
+    } else {
+      error.value = `提交回复失败: ${data.message || '未知错误'}`
+      setTimeout(() => error.value = '', 2000)
+    }
+  } catch (err) {
+    error.value = `提交回复失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
+    setTimeout(() => error.value = '', 2000)
+  }
+}
+
 onMounted(async () => {
-  await fetchPoems()
+  await fetchPoemDetail()
 })
 </script>
 
 <style scoped>
-.poem-detail-container {
-  min-height: 100vh;
-  padding: 2rem 0 3rem 0;
+/* 保持原有的古风样式 */
+.acticle-detail-container {
+  width: 100%;
+  margin: auto;
+  padding: 2.8rem 2.2rem 2.2rem 2.2rem;
+  border-radius: 28px;
+  box-shadow: 0 8px 40px rgba(180, 160, 120, 0.18);
   font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
-  background-color: #f9f6f2;
-  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23f9f6f2"/><path d="M0 0 L100 100 M100 0 L0 100" stroke="%23e0c097" stroke-width="0.5" stroke-opacity="0.1"/></svg>');
   position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+  background: #f9f6f2;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.8s ease-out;
 }
 
-/* 页面标题 */
-.page-header {
+.loaded {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 背景装饰 */
+.background-decoration {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 四角装饰 */
+.corner-decoration {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: 1;
+}
+
+top-left {
+  top: 20px;
+  left: 20px;
+  transform: rotate(-45deg);
+}
+
+top-right {
+  top: 20px;
+  right: 20px;
+  transform: rotate(45deg);
+}
+
+bottom-left {
+  bottom: 20px;
+  left: 20px;
+  transform: rotate(-135deg);
+}
+
+bottom-right {
+  bottom: 20px;
+  right: 20px;
+  transform: rotate(135deg);
+}
+
+/* 加载状态样式 */
+.loading {
   text-align: center;
-  margin-bottom: 2rem;
-  padding: 1rem 0;
-  position: relative;
-}
-
-.page-header h2 {
-  font-size: 2.5rem;
-  color: #2d1f13;
-  letter-spacing: 8px;
-  margin-bottom: 0.5rem;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-/* 装饰线 */
-.decorative-line {
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #bfa06a, transparent);
-  width: 60%;
-  margin: 0 auto;
-}
-
-/* 加载状态 */
-.loading-container {
+  padding: 6rem 0;
+  font-size: 1.5rem;
+  color: #a67c52;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 400px;
-  text-align: center;
+  height: 100%;
 }
 
 .loading-spinner {
@@ -154,7 +385,7 @@ onMounted(async () => {
   border-top: 4px solid #a67c52;
   border-radius: 50%;
   animation: spin 1s linear infinite;
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
 }
 
 @keyframes spin {
@@ -162,19 +393,21 @@ onMounted(async () => {
   100% { transform: rotate(360deg); }
 }
 
-/* 错误信息 */
-.error-container {
+/* 错误信息样式 */
+.error {
+  text-align: center;
+  padding: 4rem 2rem;
+  font-size: 1.2rem;
+  color: #d9534f;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 400px;
-  text-align: center;
-  padding: 2rem;
   background: #FDF6E3;
-  border: 2px solid #e0c097;
   border-radius: 15px;
-  max-width: 500px;
+  border: 2px solid #e0c097;
+  max-width: 600px;
   margin: 0 auto;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
 }
@@ -182,201 +415,272 @@ onMounted(async () => {
 .error-icon {
   width: 60px;
   height: 60px;
-  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23a67c52" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>') no-repeat center center;
-  margin-bottom: 1rem;
-}
-
-.error-container p {
-  color: #a67c52;
-  font-size: 1.1rem;
   margin-bottom: 1.5rem;
 }
 
-.retry-button {
-  padding: 0.6rem 1.5rem;
+/* 保留其他原有样式 */
+.acticle-detail-header {
+  background: linear-gradient(90deg, #f5e9da 80%, #f7f3ea 100%);
+  padding: 30px 0 20px 0;
+  font-size: 2.3rem;
+  font-weight: bold;
+  color: #a67c52;
+  text-align: center;
+  letter-spacing: 5px;
+  border-bottom: 3px solid #bfa06a;
+  border-radius: 18px 18px 0 0;
+  margin-bottom: 2.2rem;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  box-shadow: 0 4px 16px rgba(224, 192, 151, 0.15);
+  position: relative;
+  opacity: 0;
+  transform: translateY(-30px);
+  transition: all 0.8s ease-out 0.3s;
+  z-index: 10;
+}
+
+.header-loaded {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.acticle-detail-header h1 {
+  margin-bottom: 0.8rem;
+  font-size: 3rem;
+  letter-spacing: 10px;
+  color: #2d1f13;
+  text-shadow: 2px 2px 0 #f5e9da;
+  display: inline-block;
+  position: relative;
+  padding: 0 25px;
+}
+
+.acticle-detail-header h1::before, .acticle-detail-header h1::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  background-size: contain;
+  background-repeat: no-repeat;
+  transform: translateY(-50%);
+}
+
+.acticle-detail-header h1::before {
+  left: 0;
+}
+
+.acticle-detail-header h1::after {
+  right: 0;
+}
+
+/* 印章装饰 */
+.poetry-seal {
+  position: absolute;
+  right: 50px;
+  top: 30px;
+  width: 60px;
+  height: 60px;
+  transform: rotate(15deg);
+}
+
+.acticle-detail-header p {
+  font-size: 1.2rem;
+  color: #8c6d3f;
+  margin-top: 0.5rem;
+  letter-spacing: 1px;
+}
+
+/* 诗文内容 */
+.acticle-detail-content {
+  background: #e6ede3;
+  padding: 2.2rem 3rem;
+  border-radius: 14px;
+  margin-bottom: 2.2rem;
+  font-size: 1.3rem;
+  color: #5b4636;
+  white-space: pre-wrap;
+  box-shadow: 0 4px 20px rgba(224, 192, 151, 0.12);
+  border: 2px solid #bfa06a;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  background-image: linear-gradient(135deg, #fdf6e3 60%, #e6ede3 100%);
+  position: relative;
+  overflow: hidden;
+  z-index: 10;
+}
+
+.acticle-detail-content::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: linear-gradient(90deg, transparent, #bfa06a, transparent);
+}
+
+.line {
+  text-align: center;
+  margin: 18px 0;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  font-size: 32px;
+  line-height: 1.8;
+  opacity: 0;
+  transform: translateY(15px);
+  animation: fadeInUp 0.8s ease-out forwards;
+}
+
+@keyframes fadeInUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 赏析 */
+.acticle-detail-appreciation {
+  background: #fdf6e3;
+  padding: 1.8rem 2.5rem;
+  border-radius: 14px;
+  margin-bottom: 2.5rem;
+  font-size: 1.15rem;
+  color: #7c5c2b;
+  border: 2px dashed #e0c097;
+  box-shadow: 0 4px 20px rgba(224, 192, 151, 0.10);
+  font-style: italic;
+  position: relative;
+  line-height: 1.8;
+  z-index: 10;
+}
+
+.acticle-detail-appreciation::before {
+  font-size: 5rem;
+  color: rgba(191, 160, 106, 0.1);
+  position: absolute;
+  top: -20px;
+  left: 10px;
+  font-family: serif;
+}
+
+.acticle-detail-appreciation h3 {
+  color: #bfa06a;
+  font-size: 1.25rem;
+  margin-bottom: 1rem;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  display: inline-block;
+  padding-right: 15px;
+  position: relative;
+}
+
+/* 评论区 */
+.comment-section {
+  background: #f7f3ea;
+  border-radius: 14px;
+  padding: 2rem;
+  margin-top: 2.5rem;
+  box-shadow: 0 6px 25px rgba(224, 192, 151, 0.12);
+  border: 2px solid #bfa06a;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  position: relative;
+  z-index: 10;
+}
+
+.comment-section h3 {
+  margin-bottom: 1.5rem;
+  color: #a67c52;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 3px;
+  position: relative;
+  display: inline-block;
+  padding-bottom: 5px;
+}
+
+.add-comment {
+  display: flex;
+  gap: 0.8rem;
+  margin-top: 1.8rem;
+}
+
+.add-comment input {
+  flex: 1;
+  padding: 0.65rem 1.2rem;
+  border: 1.5px solid #e0c097;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  background: #f9f6f2;
+  transition: all 0.3s;
+  font-family: inherit;
+}
+
+.add-comment input:focus {
+  border: 1.5px solid #bfa06a;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(191, 160, 106, 0.2);
+}
+
+.add-comment button {
+  padding: 0.65rem 1.5rem;
   background: linear-gradient(90deg, #e0c097 60%, #bfa06a 100%);
   color: #fff;
   border: none;
   border-radius: 8px;
-  font-size: 1rem;
+  font-size: 1.1rem;
   cursor: pointer;
-  font-family: inherit;
   transition: all 0.3s;
+  font-family: inherit;
+  box-shadow: 0 2px 8px rgba(191, 160, 106, 0.3);
 }
 
-.retry-button:hover {
+.add-comment button:hover {
   background: #a67c52;
   transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(191, 160, 106, 0.4);
 }
 
-/* 诗歌卡片列表 */
-.poem-list {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2rem;
-  padding: 0 1.5rem;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-@media (max-width: 768px) {
-  .page-header h2 {
-    font-size: 2rem;
-  }
-}
-
-/* 单个诗歌卡片 */
-.poem-card {
-  background: #FDF6E3;
-  border: 3px solid #bfa06a;
-  border-radius: 20px;
-  box-shadow: 0 6px 32px rgba(180, 160, 120, 0.13);
-  padding: 1.7rem 1.5rem;
-  cursor: pointer;
-  position: relative;
-  transition: all 0.3s;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.poem-card:hover {
-  transform: translateY(-8px) scale(1.02);
-  box-shadow: 0 15px 40px rgba(180, 160, 120, 0.2);
-  border-color: #a67c52;
-}
-
-.card-header {
-  margin-bottom: 0.5rem;
-  position: relative;
-}
-
-/* 标题 */
-.poem-card h3 {
+.no-content {
+  text-align: center;
+  padding: 6rem 0;
   font-size: 1.5rem;
-  color: #2d1f13;
-  letter-spacing: 4px;
-  margin-bottom: 0.5rem;
-  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
-  text-align: center;
-  position: relative;
-  padding-bottom: 0.5rem;
-}
-
-.poem-card h3::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 60%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #bfa06a, transparent);
-}
-
-/* 作者 */
-.poem-card .author {
-  font-size: 1rem;
   color: #a67c52;
-  margin-bottom: 1rem;
-  text-align: center;
-  letter-spacing: 2px;
   font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
 }
 
-/* 内容容器 */
-.content-container {
-  flex: 1;
-  position: relative;
-}
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .acticle-detail-container {
+    padding: 2rem 1.5rem 1.5rem 1.5rem;
+  }
 
-/* 内容预览 */
-.poem-card .content {
-  font-size: 1.05rem;
-  color: #6b4e2e;
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: 10px;
-  padding: 1rem;
-  line-height: 1.8;
-  box-shadow: 0 2px 8px rgba(224, 192, 151, 0.08);
-  border: 1.5px solid #e0c097;
-  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
-  position: relative;
-  min-height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
+  .acticle-detail-header h1 {
+    font-size: 2.2rem;
+    letter-spacing: 6px;
+  }
 
-/* 卡片底部 */
-.card-footer {
-  margin-top: 1rem;
-  text-align: center;
-}
+  .poetry-seal {
+    width: 40px;
+    height: 40px;
+    right: 20px;
+    top: 20px;
+  }
 
-.read-more {
-  font-size: 0.9rem;
-  color: #a67c52;
-  font-style: italic;
-  transition: color 0.3s;
-}
+  .acticle-detail-content {
+    padding: 1.5rem 1.5rem;
+  }
 
-.poem-card:hover .read-more {
-  color: #8b5a2b;
-}
+  .line {
+    font-size: 26px;
+    margin: 12px 0;
+  }
 
-/* 四角装饰 */
-.corner-decoration {
-  position: absolute;
-  width: 30px;
-  height: 30px;
-  pointer-events: none;
-  opacity: 0.7;
-}
+  .acticle-detail-appreciation {
+    padding: 1.5rem 1.5rem;
+  }
 
-.top-left {
-  top: 10px;
-  left: 10px;
-  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23bfa06a" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>') no-repeat center center;
-  transform: rotate(-45deg);
-}
-
-.top-right {
-  top: 10px;
-  right: 10px;
-  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23bfa06a" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>') no-repeat center center;
-  transform: rotate(45deg);
-}
-
-.bottom-left {
-  bottom: 10px;
-  left: 10px;
-  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23bfa06a" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>') no-repeat center center;
-  transform: rotate(-135deg);
-}
-
-.bottom-right {
-  bottom: 10px;
-  right: 10px;
-  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23bfa06a" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>') no-repeat center center;
-  transform: rotate(135deg);
-}
-
-/* 页脚 */
-.page-footer {
-  text-align: center;
-  margin-top: 3rem;
-  padding: 1rem 0;
-}
-
-.page-footer p {
-  color: #a67c52;
-  font-size: 1.1rem;
-  letter-spacing: 3px;
-  margin-top: 0.5rem;
+  .corner-decoration {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 /* 古风滚动条 */
@@ -388,16 +692,5 @@ onMounted(async () => {
 ::-webkit-scrollbar-thumb {
   background: #e0c097;
   border-radius: 6px;
-}
-
-/* 响应式调整 */
-@media (max-width: 768px) {
-  .poem-list {
-    grid-template-columns: 1fr;
-  }
-
-  .page-header h2 {
-    font-size: 2rem;
-  }
 }
 </style>

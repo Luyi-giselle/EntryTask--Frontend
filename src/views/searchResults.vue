@@ -1,10 +1,19 @@
 <template>
   <div class="search-results-container">
-    <h2>搜索结果: {{ searchKeyword }}</h2>
+    <!-- 背景装饰 -->
+    <div class="bg-decoration"></div>
+
+    <!-- 四角装饰 -->
+    <div class="corner-decoration top-left"></div>
+    <div class="corner-decoration top-right"></div>
+    <div class="corner-decoration bottom-left"></div>
+    <div class="corner-decoration bottom-right"></div>
+
+    <h2 class="page-title">搜索结果: {{ searchKeyword }}</h2>
 
     <!-- 诗词结果 -->
     <div v-if="searchResults.poem && searchResults.poem.length > 0">
-      <h3>诗</h3>
+      <h3 class="section-title">诗</h3>
       <div class="card-container">
         <div class="result-card" v-for="item in searchResults.poem" :key="item.title + item.author">
           <div class="card-header">
@@ -200,88 +209,249 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 基础样式重置 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* 页面容器样式 */
 .search-results-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 30px 20px;
+  position: relative;
+  min-height: 100vh;
+  background-color: #f9f6f0;
+  background-image: url('@/assets/bg-pattern.png');
+  background-repeat: repeat;
 }
 
-h2 {
+/* 背景装饰 */
+.bg-decoration {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: url('@/assets/bg-decoration.png');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 0.05;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 四角装饰 */
+.corner-decoration {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  background-image: url('@/assets/corner-decoration.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0.6;
+  z-index: 1;
+}
+
+.top-left {
+  top: 20px;
+  left: 20px;
+}
+
+.top-right {
+  top: 20px;
+  right: 20px;
+  transform: rotate(90deg);
+}
+
+.bottom-left {
+  bottom: 20px;
+  left: 20px;
+  transform: rotate(270deg);
+}
+
+.bottom-right {
+  bottom: 20px;
+  right: 20px;
+  transform: rotate(180deg);
+}
+
+/* 页面标题 */
+.page-title {
   text-align: center;
-  margin-bottom: 30px;
-  color: #333;
+  margin-bottom: 40px;
+  color: #8a6d3b;
+  font-size: 28px;
+  font-weight: bold;
+  position: relative;
+  padding-bottom: 15px;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
 }
 
-h3 {
-  margin: 20px 0 15px;
-  color: #444;
-  border-left: 4px solid #8a6d3b;
-  padding-left: 10px;
+.page-title::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 120px;
+  height: 3px;
+  background: linear-gradient(to right, transparent, #8a6d3b, transparent);
 }
 
+/* 卡片容器 */
 .card-container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
-  margin-bottom: 30px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 25px;
+  margin-bottom: 35px;
+  position: relative;
+  z-index: 2;
 }
 
+/* 结果卡片 */
 .result-card {
   background-color: #fff;
   border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
   overflow: hidden;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition: all 0.4s ease;
+  border: 1px solid #e0d6c2;
+  position: relative;
+  transform-origin: center bottom;
+  padding-bottom: 15px;
 }
 
 .result-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
 }
 
+/* 卡片头部 */
 .card-header {
   background-color: #f5f0e6;
-  padding: 15px;
-  border-bottom: 1px solid #e0d6c2;
+  padding: 18px;
+  border-bottom: 2px solid #e0d6c2;
+  position: relative;
+}
+
+.card-header::after {
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(to right, #8a6d3b, transparent);
 }
 
 .card-header h4 {
-  margin: 0 0 5px;
+  margin: 0 0 8px;
   color: #8a6d3b;
+  font-size: 18px;
+  font-weight: bold;
 }
 
 .author-info {
   margin: 0;
   font-size: 14px;
   color: #666;
+  font-style: italic;
 }
 
+/* 卡片内容 */
 .card-body {
-  padding: 15px;
+  padding: 20px;
 }
 
 .content {
-  line-height: 1.6;
+  line-height: 1.7;
   color: #333;
-  margin-bottom: 10px;
-  white-space: pre-line;
+  margin-bottom: 15px;
+  font-size: 15px;
+  text-align: justify;
 }
 
 .appreciation {
   font-size: 14px;
   color: #666;
   font-style: italic;
+  line-height: 1.6;
+  border-left: 3px solid #d4c5a8;
+  padding-left: 12px;
 }
 
 .works {
-  margin-top: 10px;
+  margin-top: 15px;
   font-size: 14px;
+  color: #555;
 }
 
+/* 无结果提示 */
 .no-results {
   text-align: center;
-  padding: 40px 0;
+  padding: 60px 0;
   color: #999;
-  font-size: 16px;
+  font-size: 18px;
+  position: relative;
+  z-index: 2;
+}
+
+/* 印章装饰 */
+.result-card::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 40px;
+  height: 40px;
+  background-image: url('@/assets/seal.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0.15;
+  transform: rotate(15deg);
+  z-index: 1;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .search-results-container {
+    padding: 20px 15px;
+  }
+
+  .page-title {
+    font-size: 24px;
+    margin-bottom: 30px;
+  }
+
+  .section-title {
+    font-size: 20px;
+  }
+
+  .card-container {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .corner-decoration {
+    width: 60px;
+    height: 60px;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-title {
+    font-size: 22px;
+  }
+
+  .section-title {
+    font-size: 18px;
+  }
+
+  .corner-decoration {
+    width: 40px;
+    height: 40px;
+  }
 }
 </style>

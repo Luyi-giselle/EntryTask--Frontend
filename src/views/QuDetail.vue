@@ -1,19 +1,30 @@
 <template>
-  <div class="acticle-detail-container">
+  <div class="acticle-detail-container" :class="{ 'loaded': !loading }">
+    <!-- 背景装饰 -->
+    <div class="background-decoration"></div>
+    <div class="corner-decoration top-left"></div>
+    <div class="corner-decoration top-right"></div>
+    <div class="corner-decoration bottom-left"></div>
+    <div class="corner-decoration bottom-right"></div>
+
     <!-- 显示加载状态 -->
-    <div v-if="loading" class="loading">加载中...</div>
+    <div v-if="loading" class="loading">
+      <div class="loading-spinner"></div>
+      <p>加载中...</p>
+    </div>
     <!-- 显示错误信息 -->
     <div v-else-if="error" class="error">{{ error }}</div>
-
     <!-- 显示诗歌详情 -->
     <div v-else-if="qu" class="poem-content">
       <div class="acticle-detail-header">
-        <h1>{{ qu.title }}</h1>
+        <h1>{{ qu.title }}
+          <span class="seal"></span>
+        </h1>
         <p>作者：{{ qu.author }} - {{ qu.dynasty }}</p>
       </div>
       <div class="acticle-detail-content">
         <!-- 使用div和v-for循环每一句词 -->
-        <div v-for="(line, index) in quLines" :key="index" class="poem-line">
+        <div v-for="(line, index) in quLines" :key="index" class="line" :style="{ animationDelay: `${index * 0.2}s` }">
           {{ line }}
         </div>
       </div>
@@ -43,6 +54,7 @@
 import { useRoute } from 'vue-router'
 import { ref, onMounted, computed } from 'vue'
 import CommentItem from '../components/CommentItem.vue'
+import { useAuthStore } from '@/stores/auth'
 
 interface Qu {
   id: number
@@ -55,8 +67,12 @@ interface Qu {
 
 export interface Comment {
   id: number
-  user: string
   content: string
+  user_id: number
+  username: string
+  nickname: string
+  parent_id: number
+  article_id: number
   replies: Comment[]
 }
 
@@ -66,6 +82,15 @@ const loading = ref(false)
 const error = ref('')
 const comments = ref<Comment[]>([])
 const newComment = ref('')
+const authStore = useAuthStore()
+
+const ARTICLE_TYPE = {
+  POEM: 'poem',
+  CI: 'ci',
+  QU: 'qu'
+};
+
+const currentType = ARTICLE_TYPE.QU;
 
 // 计算属性，将诗歌内容分割成多行
 const quLines = computed(() => {
@@ -105,45 +130,163 @@ const fetchQuDetail = async () => {
 
     if (data.state === 0) {
       qu.value = data.data
+      // 获取曲详情后，加载评论
+      await fetchComments(id)
     } else {
       error.value = `获取曲失败: ${data.message || '未知错误'}`
     }
   } catch (err) {
-    error.value = `获取曲失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`      
+    error.value = `获取曲失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
   } finally {
     loading.value = false
   }
 }
 
-function submitComment() {
-  if (!newComment.value.trim()) return
-  comments.value.push({
-    id: Date.now(),
-    user: '当前用户',
-    content: newComment.value,
-    replies: []
-  })
-  newComment.value = ''
+// 获取评论列表
+const fetchComments = async (articleId: number) => {
+  try {
+    const res = await fetch(`http://localhost:3000/api/comment/list?article_id=${articleId}&article_type=${currentType}`, {
+      method: 'GET',
+      headers: {}
+    })
+
+    if (!res.ok) {
+      throw new Error(`获取评论失败! 状态码: ${res.status}`)
+    }
+
+    const data = await res.json()
+
+    if (data.status === 0) {
+      // 处理评论数据，构建嵌套结构
+      const formattedComments = formatComments(data.data)
+      comments.value = formattedComments
+    } else {
+      error.value = `获取评论失败: ${data.message || '未知错误'}`
+    }
+  } catch (err) {
+    error.value = `获取评论失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
+  }
 }
 
-// 递归查找并插入回复
-function handleAddReply({ parentId, content }: { parentId: number, content: string }) {
-  function addReplyRecursive(list: Comment[]) {
-    for (const comment of list) {
-      if (comment.id === parentId) {
-        comment.replies.push({
-          id: Date.now(),
-          user: '当前用户',
-          content,
-          replies: []
-        })
-        return true
-      }
-      if (addReplyRecursive(comment.replies)) return true
-    }
-    return false
+// 格式化评论数据，构建嵌套结构
+const formatComments = (commentList: Comment[]): Comment[] => {
+  // 添加安全检查，确保 commentList 是数组
+  if (!commentList || !Array.isArray(commentList)) {
+    return [];
   }
-  addReplyRecursive(comments.value)
+
+  const commentMap: { [key: number]: Comment } = {}
+  const topLevelComments: Comment[] = []
+
+  // 首先将所有评论放入映射中
+  commentList.forEach(comment => {
+    comment.replies = comment.replies || [];
+    commentMap[comment.id] = comment
+  })
+
+  // 构建嵌套结构
+  commentList.forEach(comment => {
+    if (comment.parent_id === 0) {
+      topLevelComments.push(comment)
+    } else if (commentMap[comment.parent_id]) {
+      commentMap[comment.parent_id].replies.push(comment)
+    }
+  })
+
+  return topLevelComments
+}
+
+// 提交评论
+const submitComment = async () => {
+  if (!newComment.value.trim()) {
+    error.value = '评论内容不能为空'
+    setTimeout(() => error.value = '', 2000)
+    return
+  }
+
+  if (!authStore.isLogin || !authStore.token) {
+    error.value = '请先登录'
+    setTimeout(() => error.value = '', 2000)
+    return
+  }
+
+  try {
+    const articleId = Number(route.params.id)
+    const res = await fetch('http://localhost:3000/my/comment/add', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.token}`
+      },
+      body: JSON.stringify({
+        content: newComment.value,
+        article_id: articleId,
+        article_type: currentType,
+        parent_id: 0
+      })
+    })
+
+    if (!res.ok) {
+      throw new Error(`提交评论失败! 状态码: ${res.status}`)
+    }
+
+    const data = await res.json()
+
+    if (data.status === 0) {
+      // 重新加载评论
+      await fetchComments(articleId)
+      newComment.value = ''
+    } else {
+      error.value = `提交评论失败: ${data.message || '未知错误'}`
+      setTimeout(() => error.value = '', 2000)
+    }
+  } catch (err) {
+    error.value = `提交评论失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
+    setTimeout(() => error.value = '', 2000)
+  }
+}
+
+// 处理回复
+const handleAddReply = async ({ parentId, content }: { parentId: number, content: string }) => {
+  if (!authStore.isLogin || !authStore.token) {
+    error.value = '请先登录'
+    setTimeout(() => error.value = '', 2000)
+    return
+  }
+
+  try {
+    const articleId = Number(route.params.id)
+    const res = await fetch('http://localhost:3000/my/comment/add', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.token}`
+      },
+      body: JSON.stringify({
+        content,
+        article_id: articleId,
+        article_type: currentType,
+        parent_id: parentId
+      })
+    })
+
+    if (!res.ok) {
+      throw new Error(`提交回复失败! 状态码: ${res.status}`)
+    }
+
+    const data = await res.json()
+
+    if (data.status === 0) {
+      // 重新加载评论
+      await fetchComments(articleId)
+    } else {
+      error.value = `提交回复失败: ${data.message || '未知错误'}`
+      setTimeout(() => error.value = '', 2000)
+    }
+  } catch (err) {
+    error.value = `提交回复失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
+    setTimeout(() => error.value = '', 2000)
+  }
 }
 
 onMounted(async () => {
@@ -152,31 +295,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* 保持原有的古风样式 */
-.acticle-detail-container {
-  width: 100%;
-  max-width: 1400px;
-  margin: auto;
-  padding: 2.8rem 2.2rem 2.2rem 2.2rem;
-  border-radius: 28px;
-  border: 6px double #bfa06a;
-  box-shadow: 0 8px 40px rgba(180, 160, 120, 0.18);
-  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
-  position: relative;
-  overflow: hidden;
-  min-height: 100vh;
-  background: #f9f6f2;
-}
-
-/* 加载状态样式 */
-.loading {
-  text-align: center;
-  padding: 3rem;
-  font-size: 1.5rem;
-  color: #a67c52;
-  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
-}
-
 /* 错误信息样式 */
 .error {
   text-align: center;
@@ -184,6 +302,23 @@ onMounted(async () => {
   font-size: 1.2rem;
   color: #d9534f;
   font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+}
+
+/* 保持原有的古风样式 */
+.acticle-detail-container {
+  width: 100%;
+  margin: auto;
+  padding: 2.8rem 2.2rem 2.2rem 2.2rem;
+  border-radius: 28px;
+  box-shadow: 0 8px 40px rgba(180, 160, 120, 0.18);
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+  background: #f9f6f2;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.8s ease-out;
 }
 
 /* 保留其他原有样式 */
@@ -495,5 +630,138 @@ onMounted(async () => {
 ::-webkit-scrollbar-thumb {
   background: #e0c097;
   border-radius: 6px;
+}
+
+/* 添加背景装饰 */
+.background-decoration {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 四角装饰 */
+.corner-decoration {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  z-index: 10;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.top-left {
+  top: 20px;
+  left: 20px;
+}
+
+.top-right {
+  top: 20px;
+  right: 20px;
+  transform: rotate(90deg);
+}
+
+.bottom-left {
+  bottom: 20px;
+  left: 20px;
+  transform: rotate(270deg);
+}
+
+.bottom-right {
+  bottom: 20px;
+  right: 20px;
+  transform: rotate(180deg);
+}
+
+/* 印章装饰 */
+.seal {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  margin-left: 10px;
+  vertical-align: middle;
+  opacity: 0.7;
+}
+
+/* 加载动画 */
+.loading {
+  text-align: center;
+  padding: 3rem;
+  font-size: 1.5rem;
+  color: #a67c52;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.loading-spinner {
+  width: 60px;
+  height: 60px;
+  border: 4px solid #f3e8d6;
+  border-top: 4px solid #bfa06a;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 1rem;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* 诗句出现动画 */
+.line {
+  text-align: center;
+  margin: 10px 0;
+  font-family: 'STKaiti', 'KaiTi', 'FZKai-Z03', '楷体', serif;
+  font-size: 30px;
+  line-height: 1.8;
+  opacity: 0;
+  transform: translateY(20px);
+  animation: fadeInUp 0.8s forwards;
+}
+
+@keyframes fadeInUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 页面加载动画 */
+.acticle-detail-container {
+  opacity: 0;
+  transition: opacity 0.8s ease-in-out;
+}
+
+.acticle-detail-container.loaded {
+  opacity: 1;
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .acticle-detail-container {
+    padding: 1.5rem 1.2rem 1.2rem 1.2rem;
+  }
+
+  .acticle-detail-header h1 {
+    font-size: 2rem;
+    letter-spacing: 5px;
+  }
+
+  .line {
+    font-size: 24px;
+  }
+
+  .corner-decoration {
+    width: 60px;
+    height: 60px;
+  }
 }
 </style>

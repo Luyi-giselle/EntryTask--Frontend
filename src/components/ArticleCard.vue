@@ -1,24 +1,41 @@
 <template>
   <div class="article-list">
-    <!-- 加载状态 -->
-    <div v-if="loading" class="loading">
-      <div class="spinner"></div>
-      <p>加载中...</p>
-    </div>
-
     <!-- 错误提示 -->
-    <div v-else-if="error" class="error-message">{{ error }}</div>
-
-    <!-- 诗人列表 -->
+    <div v-if="error" class="error-message">{{ error }}</div>
+    <!-- 内容展示 -->
     <div v-else>
-      <div class="article-card" v-for="poet in poets" :key="poet.id" @click="goToPoetDetail(poet.poetName)">
-        <h2 class="author">{{ poet.poetName }}</h2>
-        <div class="dynasty">【{{ poet.dynastyName }}】</div>
-        <div class="faction">{{ poet.factionName }}</div>
-        <div class="intro" v-html="poet.intro"></div>
-        <div class="works">
-          <span class="works-title">代表作品：</span>
-          <span>{{ poet.works }}</span>
+      <!-- 诗人列表 -->
+      <div v-if="recommendType === 'poet'">
+        <div class="article-card" v-for="poet in poets" :key="poet.id" @click="goToPoetDetail(poet.poetName)">
+          <h2 class="author">{{ poet.poetName }}</h2>
+          <div class="dynasty">【{{ poet.dynastyName }}】</div>
+          <div class="faction">{{ poet.factionName }}</div>
+          <div class="intro" v-html="poet.intro"></div>
+          <div class="works">
+            <span class="works-title">代表作品：</span>
+            <span>{{ poet.works }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 诗派列表 -->
+      <div v-else-if="recommendType === 'faction'">
+        <div class="article-card" v-for="faction in factions" :key="faction.id" @click="goToFactionDetail(faction.factionName)">
+          <h2 class="author">{{ faction.factionName }}</h2>
+          <div class="intro" v-html="faction.factionIntro"></div>
+          <div class="works">
+            <span class="works-title">代表诗人：</span>
+            <span>{{ faction.potes }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 朝代列表 -->
+      <div v-else-if="recommendType === 'dynasty'">
+        <div class="article-card" v-for="dynasty in dynasties" :key="dynasty.id" @click="goToDynastyDetail(dynasty.dynastyName)">
+          <h2 class="author">{{ dynasty.dynastyName }}</h2>
+          <div class="dynasty">{{ dynasty.startYear }} - {{ dynasty.endYear }}</div>
+          <div class="intro" v-html="dynasty.historyDesc"></div>
         </div>
       </div>
     </div>
@@ -26,52 +43,38 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted,computed } from 'vue'
 import { useRouter } from 'vue-router'
-import axios from 'axios'
+import { useRecommendStore } from '../stores/recommend'
+
 
 const router = useRouter()
-const poets = ref<Poet[]>([])
-const loading = ref(false)
-const error = ref('')
+const recommendStore = useRecommendStore()
 
-// 定义诗人接口类型
-interface Poet {
-  id: number;
-  poetName: string;
-  dynastyName: string;
-  factionName: string;
-  intro: string;
-  works: string;
-}
-
-// 获取推荐诗人列表
-const getRecommendPoets = async () => {
-  loading.value = true
-  error.value = ''
-
-  try {
-    const response = await axios.get('http://localhost:3000/api/recommend/poet')
-    if (response.data.state === 0) {
-      poets.value = response.data.data
-    } else {
-      error.value = response.data.message || '获取诗人列表失败'
-    }
-  } catch (err) {
-    error.value = '网络请求失败，请重试'
-    console.error('获取推荐诗人失败:', err)
-  } finally {
-    loading.value = false
-  }
-}
+// 从store中获取数据
+const recommendType = computed(() => recommendStore.type)
+const poets = computed(() => recommendStore.poets)
+const factions = computed(() => recommendStore.factions)
+const dynasties = computed(() => recommendStore.dynasties)
+const error = computed(() => recommendStore.error)
 
 // 组件挂载时获取数据
 onMounted(() => {
-  getRecommendPoets()
+  recommendStore.fetchRecommendData()
 })
 
 function goToPoetDetail(name: string) {
   router.push({ name: 'poetDetail', params: { name } })
+}
+
+function goToFactionDetail(name: string) {
+  // 假设存在factionDetail路由
+  router.push({ name: 'factionDetail', params: { name } })
+}
+
+function goToDynastyDetail(name: string) {
+  // 假设存在dynastyDetail路由
+  router.push({ name: 'dynastyDetail', params: { name } })
 }
 </script>
 

@@ -1,8 +1,7 @@
 <template>
   <li class="comment-item">
-    <div>
-      <b>{{ comment.user }}</b>：{{ comment.content }}
-      <button class="reply-btn" @click="toggleReply(comment.id)">回复</button>
+    <div class="comment-content" @click="toggleReply(comment.id)">
+      <b>{{ comment.nickname || comment.username || '匿名用户' }}</b>：{{ comment.content }}
     </div>
     <!-- 回复输入框 -->
     <div v-if="replyingTo === comment.id" class="reply-box">
@@ -20,13 +19,14 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { Comment } from '../views/ArticleDetail.vue'
+import type { Comment } from '../views/PoemDetail.vue'
 
 const props = defineProps<{ comment: Comment }>()
 const emit = defineEmits(['add-reply'])
 
 const replyingTo = ref<number | null>(null)
 const replyContent = ref('')
+
 
 function toggleReply(id: number) {
   replyingTo.value = replyingTo.value === id ? null : id
@@ -93,7 +93,7 @@ function cancelReply() {
 }
 
 .reply-btn {
-  margin-left: 1rem;
+  margin: 0.5rem 0;  /* 修改为上下边距，移除左侧边距 */
   font-size: 1.05rem;
   color: #a67c52;
   background: linear-gradient(90deg, #fdf6e3 70%, #e0c097 100%);
@@ -122,5 +122,9 @@ function cancelReply() {
   color: #fff;
   box-shadow: 0 4px 16px rgba(180, 160, 120, 0.13);
   text-shadow: 1px 1px 0 #bfa06a;
+}
+
+.comment-content:hover {
+  cursor: pointer;
 }
 </style>

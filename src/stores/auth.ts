@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { refreshToken as apiRefreshToken } from '../api/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   const isLogin = ref(false)
@@ -37,28 +38,21 @@ export const useAuthStore = defineStore('auth', () => {
   }
   // 刷新token
   async function refreshToken(): Promise<void> {
-    try {
-      const response = await fetch('http://127.0.0.1:3000/api/refresh', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          token: token.value
-        })
-      })
-      const data = await response.json()
-      if (data.status === 0) {
-        setToken(data.token)
-      } else {
-        throw new Error(data.message || '刷新token失败')
-      }
-    } catch (error) {
+  try {
+    const data = await apiRefreshToken(token.value)
+    if (data.status === 0) {
+      setToken(data.data.token)
+    } else {
       clearToken()
       showLoginDialog.value = true
-      throw error
+      throw new Error(data.message || '刷新token失败')
     }
+  } catch (error) {
+    clearToken()
+    showLoginDialog.value = true
+    throw error
   }
+}
 
   function setLogin(val: boolean) {
     isLogin.value = val
@@ -77,22 +71,32 @@ export const useAuthStore = defineStore('auth', () => {
   function clearToken() {
     token.value = ''
     isLogin.value = false
+    userInfo.value = {
+      id: '',
+      nickname: '',
+      signature: '',
+      profession: '',
+      userIntro: '',
+      avatar: '',
+    }
     localStorage.removeItem('token')
   }
 
   function initToken() {
-    const savedToken = localStorage.getItem('token')
-    if (savedToken) {
-      token.value = savedToken
-      isLogin.value = true
-      // 检查token是否过期
-      if (isTokenExpired(savedToken)) {
-        refreshToken().catch(() => {
-          clearToken()
-          showLoginDialog.value = true
-        })
-      }
+  const savedToken = localStorage.getItem('token')
+  if (savedToken) {
+    token.value = savedToken
+    // 直接设置为登录状态，避免额外的验证请求
+    isLogin.value = true
+    
+    // 检查token是否过期
+    if (isTokenExpired(savedToken)) {
+      refreshToken().catch(() => {
+        clearToken()
+        showLoginDialog.value = true
+      })
     }
   }
+}
   return { isLogin, showLoginDialog, token, setLogin, setShowLoginDialog, setToken, clearToken, initToken, userInfo, isTokenExpired, refreshToken,checkTokenBeforeRequest }
 })

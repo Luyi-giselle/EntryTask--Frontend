@@ -1,10 +1,38 @@
 <template>
   <aside class="sidebar">
-    <button class="side-btn">诗人</button>
-    <button class="side-btn">诗派</button>
-    <button class="side-btn">朝代</button>
+    <button class="side-btn" @click="switchRecommend('poet')">诗人</button>
+    <button class="side-btn" @click="switchRecommend('faction')">诗派</button>
+    <button class="side-btn" @click="switchRecommend('dynasty')">朝代</button>
   </aside>
 </template>
+
+<script setup lang="ts">
+import { useRecommendStore } from '../stores/recommend'
+import { RecommendType } from '../stores/recommend'
+
+const recommendStore = useRecommendStore()
+
+// 切换推荐类型
+function switchRecommend(type: string) {
+  let recommendType: RecommendType;
+  
+  switch (type) {
+    case 'poet':
+      recommendType = RecommendType.POET;
+      break;
+    case 'faction':
+      recommendType = RecommendType.FACTION;
+      break;
+    case 'dynasty':
+      recommendType = RecommendType.DYNASTY;
+      break;
+    default:
+      recommendType = RecommendType.POET;
+  }
+  
+  recommendStore.setRecommendType(recommendType);
+}
+</script>
 
 <style scoped>
 .sidebar {

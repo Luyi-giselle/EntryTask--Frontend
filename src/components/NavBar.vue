@@ -1,7 +1,7 @@
 <template>
   <nav class="navbar">
     <div class="nav-left">
-      <button class="nav-btn" @click="goToPoemDetail">诗</button>
+      <button class="nav-btn" @click="goToPoemRecommend">诗</button>
       <button class="nav-btn" @click="goToCiRecommend">词</button>
       <button class="nav-btn" @click="goToQuRecommend">曲</button>
     </div>
@@ -9,7 +9,6 @@
       <div class="search-wrapper">
         <input class="search-input" type="text" placeholder="搜索" v-model="searchKeyword" @keyup.enter="handleSearch" />
         <span class="search-icon" @click="handleSearch">
-
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="11" cy="11" r="7" stroke="#e0c097" stroke-width="2" />
             <line x1="16.4142" y1="16" x2="21" y2="20.5858" stroke="#e0c097" stroke-width="2" stroke-linecap="round" />
@@ -24,9 +23,7 @@
         <button class="login-btn" @click="handleLogin">登录 | 注册</button>
       </template>
       <template v-else>
-        <img :src="authStore.userInfo.avatar
-          ? `http://localhost:3000${authStore.userInfo.avatar}`
-          : '@/assets/avatar.png'" class="avatar" style="width:60px;height:60px;border-radius:50%;margin-left: 50px;" />
+        <button class="logout-btn" @click="logout">退出登录</button>  
       </template>
     </div>
   </nav>
@@ -41,8 +38,7 @@ import axios from 'axios'
 const router = useRouter()
 const authStore = useAuthStore()
 const searchKeyword = ref('')
-const searchType = ref('all')
-
+const searchType = ref<'all' | 'poem' | 'ci' | 'qu' | 'poet' | 'faction' | 'dynasty'>('all')
 
 function goToShowUser() {
   router.push('/showUser')
@@ -52,8 +48,8 @@ function goToCreateArticle() {
   router.push('/createArticle')
 }
 
-function goToPoemDetail() {
-  router.push('/poemDetail')
+function goToPoemRecommend() {
+  router.push('/poemRecommend')
 }
 
 function goToCiRecommend() {
@@ -80,7 +76,7 @@ function handleSearch() {
       type: searchType.value,
     }
   }).then(response => {
-    const { status, message, data } = response.data
+    const { status, message } = response.data
     if (status === 0) {
       // 确保存储完整的响应数据
       localStorage.setItem('searchResults', JSON.stringify(response.data))
@@ -92,6 +88,13 @@ function handleSearch() {
   }).catch(error => {
     alert('搜索失败: ' + error.message)
   })
+}
+
+function logout() {
+  // 清除token和用户信息
+  authStore.clearToken();
+  // 跳转到登录页面
+  router.push('/');
 }
 </script>
 
@@ -164,6 +167,7 @@ function handleSearch() {
 
 .creator-btn,
 .login-btn,
+.logout-btn,
 .user-information {
   background: #e0c097;
   border: none;
@@ -178,6 +182,7 @@ function handleSearch() {
 
 .creator-btn:hover,
 .login-btn:hover,
+.logout-btn:hover,
 .user-information:hover {
   background: #a67c52;
 }

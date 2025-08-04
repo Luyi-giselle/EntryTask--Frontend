@@ -1,6 +1,6 @@
 <template>
-  <div class="modal-overlay">
-    <div class="modal-content">
+  <div class="modal-overlay" @click="closeLoginDialog">
+    <div class="modal-content" @click.stop>
       <div class="container" v-if="isLogin">
         <h2 class="modal-title">登录</h2>
         <form class="form">
@@ -16,7 +16,7 @@
           <input type="text" placeholder="用户名" v-model="username" />
           <input type="password" placeholder="密码" v-model="password" />
           <input type="password" placeholder="确认密码" v-model="confirmPassword" />
-          <button type="submit" @click="register">注册</button>
+          <button type="submit" @click="onRegister">注册</button>
           <p class="login-link" @click="isLogin = true">已有账号？点击登录</p>
         </form>
       </div>
@@ -26,13 +26,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { register } from '@/api/auth'
 
 const isLogin = ref(true)
 const username = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 
-async function register(event: Event) {
+async function onRegister(event: Event) {
   event.preventDefault();
   if (username.value === '' || password.value === '' || confirmPassword.value === '') {
     alert('请输入用户名和密码')
@@ -44,20 +45,13 @@ async function register(event: Event) {
   }
   const authStore = useAuthStore();
   try {
-    const response = await fetch('http://127.0.0.1:3000/api/register', {
-      method: 'POST',
-      cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        username: username.value,
-        password: password.value,
-      }),
+    const data = await register({
+      username: username.value,
+      password: password.value,
     })
-    const data = await response.json()
+    console.log('注册结果:', data)
     if (data.status === 0) {
-      authStore.setToken(data.token);
+      // authStore.setToken(data.token);
       authStore.setLogin(true);
       authStore.setShowLoginDialog(false);
       alert(data.message || '注册成功')
@@ -98,6 +92,11 @@ async function login(event: Event) {
   } catch {
     alert('登录请求失败')
   }
+}
+const authStore = useAuthStore();
+// 关闭登录框
+function closeLoginDialog() {
+  authStore.setShowLoginDialog(false);
 }
 </script>
 

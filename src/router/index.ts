@@ -28,14 +28,14 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
-      path: '/poemDetail',
-      name: 'PoemDetail',
-      component: () => import('../views/PoemDetail.vue'),
+      path: '/poemRecommend',
+      name: 'poemRecommend',
+      component: () => import('../views/PoemRecommendl.vue'),
     },
     {
-      path: '/articleDetail/:id',
-      name: 'ArticleDetail',
-      component: () => import('../views/ArticleDetail.vue'),
+      path: '/poemDetail/:id',
+      name: 'poemDetail',
+      component: () => import('../views/PoemDetail.vue'),
     },
     {
       path: '/poetDetail/:name',
@@ -66,7 +66,7 @@ const router = createRouter({
       path: '/searchResults',
       name: 'searchResults',
       component: () => import('../views/searchResults.vue')
-    }
+    },
   ],
 })
 
@@ -76,9 +76,9 @@ router.beforeEach(async (to, from, next) => {
   const { isLogin, showLoginDialog } = storeToRefs(authStore)
   const { token } = authStore
 
-  // 初始化token
+  // 初始化token（使用await确保完成）
   if (!isLogin.value && localStorage.getItem('token')) {
-    authStore.initToken()
+    await authStore.initToken()
   }
 
   // 需要认证的路由

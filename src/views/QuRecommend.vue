@@ -1,9 +1,10 @@
 <template>
   <div class="poem-detail-container">
     <!-- 页面标题 -->
-    <div class="page-header">
+    <div class="page-header" :class="{ 'header-loaded': !loading }">
       <h2>曲鉴赏</h2>
       <div class="decorative-line"></div>
+      <div class="poetry-symbol"></div>
     </div>
 
     <!-- 显示加载状态 -->
@@ -16,21 +17,19 @@
     <div v-else-if="error" class="error-container">
       <div class="error-icon"></div>
       <p>{{ error }}</p>
-      <button @click="fetchPoems" class="retry-button">重试</button>
+      <button @click="fetchQus" class="retry-button">重试</button>
     </div>
 
-    <!-- 显示曲列表 -->
+    <!-- 显示诗歌列表 -->
     <div v-else class="poem-list">
-      <div v-for="qu in qusData" :key="qu.id" class="poem-card" @click="goToDetail(qu.id)">
+      <div v-for="(qu, index) in qusData" :key="qu.id" class="poem-card" @click="goToDetail(qu.id)"
+        :data-index="index">
         <div class="card-header">
           <h3>{{ qu.title }}</h3>
         </div>
         <p class="author">{{ qu.author }} - {{ qu.dynasty }}</p>
         <div class="content-container">
-          <p class="content">{{ qu.content.slice(0, 20) }}...</p> 
-          <div class="read-more-container">
-            <span class="read-more">点击查看详情</span>
-          </div>
+          <p class="content">{{ qu.content.slice(0, 20) }}...</p>
         </div>
         <div class="card-footer">
           <span class="read-more">点击查看详情</span>
@@ -40,6 +39,7 @@
         <div class="corner-decoration top-right"></div>
         <div class="corner-decoration bottom-left"></div>
         <div class="corner-decoration bottom-right"></div>
+        <div class="card-overlay"></div>
       </div>
     </div>
 
@@ -54,43 +54,27 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-
-interface Qu {
-  id: number
-  title: string
-  author: string
-  dynasty: string
-  content: string
-}
+import { getQuRecommend,type IQu } from '@/api/recommend'
 
 const router = useRouter()
-const qusData = ref<Qu[]>([]) 
+const qusData = ref<IQu[]>([])
 const loading = ref(false)
 const error = ref('')
 
-const fetchPoems = async () => {
+const fetchQus = async () => {
   loading.value = true
   error.value = ''
 
   try {
-    const res = await fetch('http://localhost:3000/api/recommend/qu', {
-      method: 'GET',
-      headers: {},
-    })
+    const data = await getQuRecommend()
 
-    if (!res.ok) {
-      throw new Error(`HTTP错误! 状态码: ${res.status}`)
-    }
-
-    const data = await res.json()
-
-    if (data.state === 0) {
-      qusData.value = data.data
+    if (data && Array.isArray(data)) {
+      qusData.value = data    
     } else {
-      error.value = `获取诗歌失败: ${data.message || '未知错误'}`
+      error.value = `获取曲鉴赏失败: 未知错误`
     }
   } catch (err) {
-    error.value = `获取诗歌失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
+    error.value = `获取曲鉴赏失败，请稍后重试！错误: ${err instanceof Error ? err.message : String(err)}`
   } finally {
     loading.value = false
   }
@@ -102,7 +86,7 @@ function goToDetail(id: number) {
 
 // 组件挂载时获取诗歌数据
 onMounted(async () => {
-  await fetchPoems()
+  await fetchQus()
 })
 </script>
 
@@ -114,22 +98,43 @@ onMounted(async () => {
   background-color: #f9f6f2;
   background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23f9f6f2"/><path d="M0 0 L100 100 M100 0 L0 100" stroke="%23e0c097" stroke-width="0.5" stroke-opacity="0.1"/></svg>');
   position: relative;
+  overflow: hidden;
 }
 
 /* 页面标题 */
 .page-header {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 3rem;
   padding: 1rem 0;
   position: relative;
+  opacity: 0;
+  transform: translateY(-20px);
+  transition: all 0.8s ease-out;
+}
+
+.header-loaded {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .page-header h2 {
-  font-size: 2.5rem;
+  font-size: 2.8rem;
   color: #2d1f13;
-  letter-spacing: 8px;
-  margin-bottom: 0.5rem;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.05);
+  letter-spacing: 12px;
+  margin-bottom: 0.8rem;
+  text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.08);
+  position: relative;
+  display: inline-block;
+  padding: 0 20px;
+}
+
+/* 标题装饰符号 */
+.poetry-symbol {
+  width: 60px;
+  height: 60px;
+  margin: 1rem auto 0;
+  background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23bfa06a" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>') no-repeat center center;
+  opacity: 0.8;
 }
 
 /* 装饰线 */
@@ -161,8 +166,13 @@ onMounted(async () => {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* 错误信息 */
@@ -214,19 +224,20 @@ onMounted(async () => {
 
 /* 诗歌卡片列表 */
 .poem-list {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2rem;
-  padding: 0 1.5rem;
-  max-width: 1200px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 2.5rem;
+  padding: 0 2rem;
+  max-width: 1400px;
   margin: 0 auto;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.8s ease-out 0.2s;
 }
 
-@media (max-width: 768px) {
-  .page-header h2 {
-    font-size: 2rem;
-  }
+.poem-detail-container:not(.loading) .poem-list {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* 单个诗歌卡片 */
@@ -238,16 +249,53 @@ onMounted(async () => {
   padding: 1.7rem 1.5rem;
   cursor: pointer;
   position: relative;
-  transition: all 0.3s;
+  transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   height: 100%;
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+.poem-detail-container:not(.loading) .poem-card {
+  animation: fadeIn 0.6s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.poem-card:nth-child(1) {
+  animation-delay: 0.1s;
+}
+
+.poem-card:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.poem-card:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.poem-card:nth-child(4) {
+  animation-delay: 0.4s;
+}
+
+.poem-card:nth-child(5) {
+  animation-delay: 0.5s;
+}
+
+.poem-card:nth-child(6) {
+  animation-delay: 0.6s;
 }
 
 .poem-card:hover {
-  transform: translateY(-8px) scale(1.02);
-  box-shadow: 0 15px 40px rgba(180, 160, 120, 0.2);
+  transform: translateY(-12px) scale(1.03);
+  box-shadow: 0 20px 45px rgba(180, 160, 120, 0.25);
   border-color: #a67c52;
 }
 

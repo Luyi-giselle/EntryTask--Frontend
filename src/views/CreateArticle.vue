@@ -19,6 +19,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { publish } from '../api/publish'
 const title = ref('')
 const content = ref('')
 const showDialog = ref(false)
@@ -47,25 +48,10 @@ async function submitArticle() {
   params.append('content', content.value.trim())
 
   try {
-    // 使用await等待fetch请求完成
-    const res = await fetch('http://127.0.0.1:3000/my/publish', {
-      method: 'POST',
-      body: params,
-      headers: {
-        'Authorization': `Bearer ${authStore.token}`,
-        'Content-Type': 'application/x-www-form-urlencoded'
-      }
+    const data = await publish({
+      title: title.value.trim(),
+      content: content.value.trim()
     })
-
-    // 检查HTTP响应状态
-    if (!res.ok) {
-      throw new Error(`HTTP错误! 状态码: ${res.status}`)
-    }
-
-    // 使用await等待JSON解析完成
-    const data = await res.json()
-
-    // 根据后端返回的status字段判断成功与否
     if (data.status === 0) {
       dialogMsg.value = '提交成功，妙笔生花！'
       showDialog.value = true

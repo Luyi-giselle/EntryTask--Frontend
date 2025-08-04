@@ -16,8 +16,6 @@
         <p class="job">职业：{{ userInfo.profession }}</p>
         <p class="bio">个人简介：{{ userInfo.userIntro }}</p>
         <button @click="isEditing = true">编辑</button>
-        <!-- 添加退出登录按钮 -->
-        <button @click="logout" class="logout-btn">退出登录</button>
       </template>
       <template v-else>
         <input v-model="editForm.nickname" placeholder="昵称" class="input" />
@@ -41,14 +39,15 @@
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
+import { getUser, type IUser } from '@/api/user'
 
 // 初始化状态
 const authStore = useAuthStore()
 const router = useRouter()
-const userInfo = ref({ id: 0, nickname: '', signature: '', profession: '', userIntro: '',avatar: '' })
+const userInfo = ref<IUser>({ id: 0, nickname: '', signature: '', profession: '', userIntro: '', avatar: '' })
 const isEditing = ref(false)
-const editForm = ref({ id: 0, nickname: '', signature: '', profession: '', userIntro: '',avatar: '' })
-const avatarUrl = ref('../assets/avatar.png')
+const editForm = ref<IUser>({ id: 0, nickname: '', signature: '', profession: '', userIntro: '', avatar: '' })
+const avatarUrl = ref('')
 const showDialog = ref(false)
 const dialogMsg = ref('')
 
@@ -60,24 +59,13 @@ onMounted(async () => {
   }
 
   try {
-    const res = await fetch('http://localhost:3000/my/userinfo', {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${authStore.token}`.trim()
-      },
-      credentials: 'include'
-    });
-
-    if (!res.ok) {
-      throw new Error(`HTTP错误! 状态码: ${res.status}`)
-    }
-
-    const data = await res.json()
-
+    const data = await getUser()
     if (data.status === 0) {
       userInfo.value = data.data
+      console.log('用户信息:', data.data)
+      console.log('用户头像:', data.data.avatar)
       // 处理头像URL
-      avatarUrl.value = data.data.avatar || '../assets/avatar.png'
+      avatarUrl.value = data.data.avatar || ''
       // 初始化编辑表单
       editForm.value = { ...data.data }
     } else {
@@ -100,7 +88,6 @@ function onAvatarChange(e: Event) {
       avatarUrl.value = ev.target?.result as string
     }
     reader.readAsDataURL(file)
-
     // 上传到服务器
     uploadAvatar(file)
   }
@@ -112,10 +99,9 @@ async function uploadAvatar(file: File) {
   formData.append('avatar', file)
 
   try {
-    const res = await fetch('http://localhost:3000/my/upload-avatar', {
-      method: 'PUT',
+    const res = await fetch('http://localhost:3000/my/update/avatar', {
+      method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
         'Authorization': `Bearer ${authStore.token}`.trim()
       },
       body: formData,
@@ -124,11 +110,12 @@ async function uploadAvatar(file: File) {
 
     const data = await res.json()
     if (data.status === 0) {
-      // 上传成功，更新头像URL
-      avatarUrl.value = data.data.avatar
+      // 修复：从data.data.avatar获取头像URL
+      avatarUrl.value = data.data?.avatar || ''
+
       // 同时更新用户信息中的头像
-      userInfo.value.avatar = data.data.avatar
-      editForm.value.avatar = data.data.avatar
+      userInfo.value.avatar = data.data?.avatar
+      editForm.value.avatar = data.data?.avatar
     } else {
       dialogMsg.value = `头像上传失败: ${data.message || '未知错误'}`
       showDialog.value = true
@@ -167,14 +154,13 @@ async function saveInfo() {
 
   try {
     const res = await fetch('http://localhost:3000/my/userinfo', {
-      method: 'POST', // 或根据后端实现调整为'PUT'
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${authStore.token}`.trim()
       },
       body: JSON.stringify({
         ...editForm.value,
-        // 确保头像字段也被提交
         avatar: avatarUrl.value
       }),
       credentials: 'include'
@@ -208,23 +194,16 @@ function cancelEdit() {
   editForm.value = { ...userInfo.value }
   isEditing.value = false
 }
-
-// 添加退出登录功能
-function logout() {
-  // 清除token和用户信息
-  authStore.clearToken();
-  // 跳转到登录页面
-  router.push('/HomePage');
-}
 </script>
 
 <style scoped>
-
 .upload-btn {
   margin-top: 10px;
 }
 
-.signature, .job, .bio {
+.signature,
+.job,
+.bio {
   margin-bottom: 10px;
   color: #666;
 }
@@ -239,7 +218,7 @@ button:hover {
   left: 0;
   width: 100%;
   height: 100%;
-  background-color: rgba(0,0,0,0.5);
+  background-color: rgba(0, 0, 0, 0.5);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -258,6 +237,7 @@ button:hover {
   margin-bottom: 20px;
   color: #333;
 }
+
 /* 古风宣纸背景+淡淡的纹理和渐变 */
 .personal-info {
   min-height: 100vh;
@@ -425,18 +405,5 @@ button:hover {
   z-index: 1000;
   width: 180px;
 }
-/* 添加退出按钮样式 */
-.logout-btn {
-  margin-left: 10px;
-  background-color: #ff4d4f;
-  color: white;
-  border: none;
-  padding: 5px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-}
 
-.logout-btn:hover {
-  background-color: #ff7875;
-}
 </style>
