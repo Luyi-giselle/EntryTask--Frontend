@@ -19,13 +19,13 @@ const router = createRouter({
       path: '/showUser',
       name: 'showUser',
       component: () => import('../views/showUser.vue'),
-      meta: { requiresAuth: true }
+      meta: { requiresAuth: true },
     },
     {
       path: '/createArticle',
       name: 'CreateArticle',
       component: () => import('../views/CreateArticle.vue'),
-      meta: { requiresAuth: true }
+      meta: { requiresAuth: true },
     },
     {
       path: '/poemRecommend',
@@ -65,8 +65,8 @@ const router = createRouter({
     {
       path: '/searchResults',
       name: 'searchResults',
-      component: () => import('../views/searchResults.vue')
-    },
+      component: () => import('../views/searchResults.vue'),
+    }
   ],
 })
 

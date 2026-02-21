@@ -99,7 +99,7 @@ async function uploadAvatar(file: File) {
   formData.append('avatar', file)
 
   try {
-    const res = await fetch('http://localhost:3000/my/update/avatar', {
+    const res = await fetch('http://127.0.0.1:3000/my/update/avatar', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${authStore.token}`.trim()
@@ -110,7 +110,6 @@ async function uploadAvatar(file: File) {
 
     const data = await res.json()
     if (data.status === 0) {
-      // 修复：从data.data.avatar获取头像URL
       avatarUrl.value = data.data?.avatar || ''
 
       // 同时更新用户信息中的头像

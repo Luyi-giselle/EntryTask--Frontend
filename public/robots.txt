@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /         # 允许抓取全站（可选）
+Disallow: /admin  # 禁止抓取后台目录
+Disallow: /tmp    # 禁止抓取临时目录
+
+Sitemap: https://zhuyuxuan.com/sitemap.xml  # 提交网站地图

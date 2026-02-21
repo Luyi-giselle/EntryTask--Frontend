@@ -224,7 +224,6 @@ onMounted(() => {
   position: relative;
   min-height: 100vh;
   background-color: #f9f6f0;
-  background-image: url('@/assets/bg-pattern.png');
   background-repeat: repeat;
 }
 
@@ -235,7 +234,6 @@ onMounted(() => {
   left: 0;
   width: 100%;
   height: 100%;
-  background-image: url('@/assets/bg-decoration.png');
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
@@ -249,7 +247,6 @@ onMounted(() => {
   position: absolute;
   width: 80px;
   height: 80px;
-  background-image: url('@/assets/corner-decoration.png');
   background-size: contain;
   background-repeat: no-repeat;
   opacity: 0.6;
@@ -406,7 +403,6 @@ onMounted(() => {
   right: 10px;
   width: 40px;
   height: 40px;
-  background-image: url('@/assets/seal.png');
   background-size: contain;
   background-repeat: no-repeat;
   opacity: 0.15;

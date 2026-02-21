@@ -25,4 +25,19 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+  preview: {
+    allowedHosts: ['zhuyuxuan.com'],
+    host: '0.0.0.0'
+  },
+  server: {
+    proxy: {
+      // 同时匹配 /api 和 /my 开头的请求
+      '^/(api|my)': {
+        target: 'http://localhost:5173',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/(api|my)/, '') // 移除前缀
+      }
+    }
+  }
 })

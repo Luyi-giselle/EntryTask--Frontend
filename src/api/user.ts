@@ -26,7 +26,7 @@ export interface IUser {
 
 export async function getUser() {
   const authStore = useAuthStore()
-  
+
   // 检查登录状态
   if (!authStore.isLogin || !authStore.token) {
     throw new Error('用户未登录，无法获取用户信息')
@@ -35,10 +35,10 @@ export async function getUser() {
   const res = await fetch(`${apiHost}/my/userinfo`, {
     method: 'GET',
     headers: {
-      'Authorization': `Bearer ${authStore.token.trim()}`
+      Authorization: `Bearer ${authStore.token.trim()}`,
     },
-    credentials: 'include'
-  });
+    // credentials: 'include'
+  })
 
   if (!res.ok) {
     throw new Error(`HTTP错误! 状态码: ${res.status}`)

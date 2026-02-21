@@ -23,7 +23,7 @@
         <button class="login-btn" @click="handleLogin">登录 | 注册</button>
       </template>
       <template v-else>
-        <button class="logout-btn" @click="logout">退出登录</button>  
+        <button class="logout-btn" @click="logout">退出登录</button>
       </template>
     </div>
   </nav>
@@ -171,7 +171,7 @@ function logout() {
 .user-information {
   background: #e0c097;
   border: none;
-  color: #fff;
+  color: #000000;
   font-size: 1.4rem;
   margin-left: 4rem;
   padding: 0.4rem 1.2rem;

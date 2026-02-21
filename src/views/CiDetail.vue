@@ -121,7 +121,7 @@ const fetchCiDetail = async () => {
       method: 'GET',
       headers: {}
     })
-    
+
     if (!res.ok) {
 
 
